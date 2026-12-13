@@ -6,6 +6,7 @@ import com.localnow.job.application.ProfessionalNotEligibleException
 import com.localnow.job.application.ServiceRequestAlreadyClaimedException
 import com.localnow.job.application.InvalidJobTransitionException
 import com.localnow.job.application.JobTransitionForbiddenException
+import com.localnow.job.application.InvalidJobPageException
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -13,6 +14,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 
 @RestControllerAdvice
 class JobExceptionHandler {
+
+    @ExceptionHandler(InvalidJobPageException::class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    fun handleInvalidPage(exception: InvalidJobPageException) =
+        ApiError("INVALID_JOB_PAGE", requireNotNull(exception.message))
 
     @ExceptionHandler(InvalidJobTransitionException::class)
     @ResponseStatus(HttpStatus.CONFLICT)

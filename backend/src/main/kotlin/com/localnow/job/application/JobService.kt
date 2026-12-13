@@ -8,6 +8,9 @@ import com.localnow.professional.application.SearchProfessionalsService
 import com.localnow.professional.persistence.ProfessionalProfileRepository
 import com.localnow.servicerequest.application.ServiceRequestNotFoundException
 import com.localnow.servicerequest.persistence.ServiceRequestRepository
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -90,6 +93,32 @@ class JobService(
             throw InvalidJobTransitionException()
         }
         return job
+    }
+
+    @Transactional(readOnly = true)
+    fun list(
+        actorId: UUID,
+        perspective: JobPerspective,
+        status: JobStatus?,
+        page: Int,
+        size: Int,
+    ): Page<Job> {
+        if (page < 0 || size !in 1..100 || page.toLong() * size > 100_000) {
+            throw InvalidJobPageException()
+        }
+        val pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("acceptedAt"), Sort.Order.desc("id")))
+        return when (perspective) {
+            JobPerspective.CUSTOMER -> if (status == null) {
+                jobRepository.findByCustomerUserId(actorId, pageable)
+            } else {
+                jobRepository.findByCustomerUserIdAndStatus(actorId, status, pageable)
+            }
+            JobPerspective.PROFESSIONAL -> if (status == null) {
+                jobRepository.findByProfessionalUserId(actorId, pageable)
+            } else {
+                jobRepository.findByProfessionalUserIdAndStatus(actorId, status, pageable)
+            }
+        }
     }
 
     @Transactional(readOnly = true)

@@ -14,6 +14,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
@@ -132,6 +133,88 @@ class JobAcceptanceConcurrencyIntegrationTest(
         transition(jobId, professional, "ON_THE_WAY", 409)
         assertThat(serviceRequestRepository.findById(UUID.fromString(requestId)).orElseThrow().status)
             .isEqualTo(ServiceRequestStatus.CANCELLED)
+    }
+
+    @Test
+    fun `job history is scoped to participant perspective and supports paging and status filtering`() {
+        val zone = ZoneId.of("Europe/Madrid")
+        val requestedAt = ZonedDateTime.of(
+            LocalDate.now(zone).plusDays(3), LocalTime.of(11, 0), zone,
+        ).toInstant()
+        val professional = createProfessional("history.pro@example.com", "+34600505050", requestedAt, zone)
+        val customer = registerAndLogin("history.customer@example.com", "a-secure-password")
+        val outsider = registerAndLogin("history.outsider@example.com", "a-secure-password")
+
+        val first = acceptJob(createRequest(customer, requestedAt), professional)
+        val second = acceptJob(createRequest(customer, requestedAt.plusSeconds(3600)), professional)
+        val unrelated = acceptJob(createRequest(outsider, requestedAt.plusSeconds(7200)), professional)
+        transition(first, customer, "CANCELLED", 200)
+
+        mockMvc.get("/api/v1/jobs?page=0&size=1") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].id") { value(second) }
+            jsonPath("$.totalElements") { value(2) }
+            jsonPath("$.totalPages") { value(2) }
+            jsonPath("$.hasNext") { value(true) }
+        }
+        mockMvc.get("/api/v1/jobs?page=1&size=1") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.items[0].id") { value(first) }
+            jsonPath("$.hasNext") { value(false) }
+        }
+        mockMvc.get("/api/v1/jobs?perspective=PROFESSIONAL&status=ACCEPTED") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.totalElements") { value(2) }
+            jsonPath("$.items[0].id") { value(unrelated) }
+            jsonPath("$.items[1].id") { value(second) }
+        }
+        mockMvc.get("/api/v1/jobs?status=CANCELLED") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.totalElements") { value(1) }
+            jsonPath("$.items[0].id") { value(first) }
+        }
+        mockMvc.get("/api/v1/jobs?perspective=PROFESSIONAL") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $outsider")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.totalElements") { value(0) }
+        }
+        mockMvc.get("/api/v1/jobs") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $outsider")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.totalElements") { value(1) }
+            jsonPath("$.items[0].id") { value(unrelated) }
+        }
+        mockMvc.get("/api/v1/jobs?status=COMPLETED") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.totalElements") { value(0) }
+        }
+    }
+
+    @Test
+    fun `job history requires authentication and bounds pagination`() {
+        val customer = registerAndLogin("history.bounds@example.com", "a-secure-password")
+        mockMvc.get("/api/v1/jobs").andExpect { status { isUnauthorized() } }
+        for (query in listOf("page=-1", "size=0", "size=101", "page=2147483647&size=100")) {
+            mockMvc.get("/api/v1/jobs?$query") {
+                header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("INVALID_JOB_PAGE") }
+            }
+        }
     }
 
     private fun acceptJob(requestId: String, token: String): String =
