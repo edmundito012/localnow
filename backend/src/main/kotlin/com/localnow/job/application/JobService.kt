@@ -1,5 +1,7 @@
 package com.localnow.job.application
 
+import com.localnow.job.domain.JobStatus
+import com.localnow.servicerequest.domain.ServiceRequestStatus
 import com.localnow.job.domain.Job
 import com.localnow.job.persistence.JobRepository
 import com.localnow.professional.application.SearchProfessionalsService
@@ -56,6 +58,38 @@ class JobService(
                 now = now,
             ),
         )
+    }
+
+    @Transactional
+    fun transition(jobId: UUID, actorId: UUID, target: JobStatus): Job {
+        val job = jobRepository.findForUpdate(jobId) ?: throw JobNotFoundException()
+        val isProfessional = actorId == job.professionalUserId
+        val isCustomer = actorId == job.customerUserId
+        if (!isProfessional && !isCustomer) throw JobNotFoundException()
+
+        // Both participants can cancel before work starts; only the assigned
+        // professional can advance the job.
+        if (!isProfessional && target != JobStatus.CANCELLED) {
+            throw JobTransitionForbiddenException()
+        }
+        if (job.status == target) return job
+        if (!job.status.canTransitionTo(target)) throw InvalidJobTransitionException()
+
+        val now = clock.instant()
+        job.transitionTo(target, now)
+        val terminalRequestStatus = when (target) {
+            JobStatus.COMPLETED -> ServiceRequestStatus.COMPLETED
+            JobStatus.CANCELLED -> ServiceRequestStatus.CANCELLED
+            else -> null
+        }
+        if (terminalRequestStatus != null &&
+            serviceRequestRepository.transitionStatus(
+                job.serviceRequestId, ServiceRequestStatus.MATCHED, terminalRequestStatus, now,
+            ) != 1
+        ) {
+            throw InvalidJobTransitionException()
+        }
+        return job
     }
 
     @Transactional(readOnly = true)

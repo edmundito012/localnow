@@ -14,6 +14,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import java.time.LocalDate
@@ -79,12 +80,75 @@ class JobAcceptanceConcurrencyIntegrationTest(
             val statuses = attempts.map { it.get(15, TimeUnit.SECONDS) }
 
             assertThat(statuses).containsExactlyInAnyOrder(201, 409)
-            assertThat(jobRepository.findAll()).hasSize(1)
+            assertThat(jobRepository.findAll().filter { it.serviceRequestId == UUID.fromString(requestId) }).hasSize(1)
             assertThat(
                 serviceRequestRepository.findById(UUID.fromString(requestId)).orElseThrow().status,
             ).isEqualTo(ServiceRequestStatus.MATCHED)
         } finally {
             executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `job lifecycle enforces transitions and synchronizes service request`() {
+        val zone = ZoneId.of("Europe/Madrid")
+        val requestedAt = ZonedDateTime.of(
+            LocalDate.now(zone).plusDays(3), LocalTime.of(11, 0), zone,
+        ).toInstant()
+        val professional = createProfessional("lifecycle.pro@example.com", "+34600303030", requestedAt, zone)
+        val customer = registerAndLogin("lifecycle.customer@example.com", "a-secure-password")
+        val outsider = registerAndLogin("lifecycle.outsider@example.com", "a-secure-password")
+        val requestId = createRequest(customer, requestedAt)
+        val jobId = acceptJob(requestId, professional)
+
+        transition(jobId, outsider, "ON_THE_WAY", 404)
+        transition(jobId, customer, "ON_THE_WAY", 403)
+        transition(jobId, professional, "COMPLETED", 409)
+        transition(jobId, professional, "ON_THE_WAY", 200)
+        transition(jobId, professional, "ON_THE_WAY", 200)
+        transition(jobId, professional, "IN_PROGRESS", 200)
+        transition(jobId, customer, "CANCELLED", 409)
+        transition(jobId, professional, "COMPLETED", 200)
+        transition(jobId, professional, "CANCELLED", 409)
+
+        assertThat(jobRepository.findById(UUID.fromString(jobId)).orElseThrow().status.name)
+            .isEqualTo("COMPLETED")
+        assertThat(serviceRequestRepository.findById(UUID.fromString(requestId)).orElseThrow().status)
+            .isEqualTo(ServiceRequestStatus.COMPLETED)
+    }
+
+    @Test
+    fun `customer can cancel an accepted job and close its request`() {
+        val zone = ZoneId.of("Europe/Madrid")
+        val requestedAt = ZonedDateTime.of(
+            LocalDate.now(zone).plusDays(3), LocalTime.of(11, 0), zone,
+        ).toInstant()
+        val professional = createProfessional("cancel.pro@example.com", "+34600404040", requestedAt, zone)
+        val customer = registerAndLogin("cancel.customer@example.com", "a-secure-password")
+        val requestId = createRequest(customer, requestedAt)
+        val jobId = acceptJob(requestId, professional)
+        transition(jobId, customer, "CANCELLED", 200)
+        transition(jobId, customer, "CANCELLED", 200)
+        transition(jobId, professional, "ON_THE_WAY", 409)
+        assertThat(serviceRequestRepository.findById(UUID.fromString(requestId)).orElseThrow().status)
+            .isEqualTo(ServiceRequestStatus.CANCELLED)
+    }
+
+    private fun acceptJob(requestId: String, token: String): String =
+        mockMvc.post("/api/v1/service-requests/$requestId/accept") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect {
+            status { isCreated() }
+        }.andReturn().response.contentAsString
+            .substringAfter("\"id\":\"").substringBefore("\"")
+
+    private fun transition(jobId: String, token: String, target: String, expected: Int) {
+        mockMvc.patch("/api/v1/jobs/$jobId/status") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"status":"$target"}"""
+        }.andExpect {
+            status { isEqualTo(expected) }
         }
     }
 

@@ -25,9 +25,7 @@ class Job private constructor(
     @Column(name = "professional_user_id", nullable = false, updatable = false)
     val professionalUserId: UUID,
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 32)
-    val status: JobStatus,
+    status: JobStatus,
 
     @Column(name = "agreed_amount_cents", nullable = false)
     val agreedAmountCents: Long,
@@ -44,6 +42,17 @@ class Job private constructor(
     @Column(name = "updated_at", nullable = false)
     var updatedAt: Instant,
 ) {
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    var status: JobStatus = status
+        protected set
+
+    fun transitionTo(target: JobStatus, now: Instant) {
+        check(status.canTransitionTo(target)) { "Invalid job status transition" }
+        status = target
+        updatedAt = now
+    }
+
     companion object {
         fun accepted(
             request: ServiceRequest,

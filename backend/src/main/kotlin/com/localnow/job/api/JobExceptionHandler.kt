@@ -4,6 +4,8 @@ import com.localnow.identity.api.ApiError
 import com.localnow.job.application.JobNotFoundException
 import com.localnow.job.application.ProfessionalNotEligibleException
 import com.localnow.job.application.ServiceRequestAlreadyClaimedException
+import com.localnow.job.application.InvalidJobTransitionException
+import com.localnow.job.application.JobTransitionForbiddenException
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -11,6 +13,16 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 
 @RestControllerAdvice
 class JobExceptionHandler {
+
+    @ExceptionHandler(InvalidJobTransitionException::class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    fun handleInvalidTransition(exception: InvalidJobTransitionException) =
+        ApiError("INVALID_JOB_TRANSITION", requireNotNull(exception.message))
+
+    @ExceptionHandler(JobTransitionForbiddenException::class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    fun handleForbiddenTransition(exception: JobTransitionForbiddenException) =
+        ApiError("JOB_TRANSITION_FORBIDDEN", requireNotNull(exception.message))
 
     @ExceptionHandler(ProfessionalNotEligibleException::class)
     @ResponseStatus(HttpStatus.FORBIDDEN)

@@ -10,6 +10,18 @@ import java.util.UUID
 
 interface ServiceRequestRepository : JpaRepository<ServiceRequest, UUID> {
 
+    @Modifying(flushAutomatically = true)
+    @Query("""
+        UPDATE ServiceRequest r SET r.status = :target, r.updatedAt = :now
+        WHERE r.id = :id AND r.status = :expected
+    """)
+    fun transitionStatus(
+        @Param("id") id: UUID,
+        @Param("expected") expected: com.localnow.servicerequest.domain.ServiceRequestStatus,
+        @Param("target") target: com.localnow.servicerequest.domain.ServiceRequestStatus,
+        @Param("now") now: Instant,
+    ): Int
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(
         value = """

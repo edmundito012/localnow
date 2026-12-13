@@ -7,6 +7,8 @@ import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
@@ -30,6 +32,15 @@ class JobController(
                 professionalUserId = UUID.fromString(jwt.subject),
             ),
         )
+
+    @PatchMapping("/jobs/{jobId}/status")
+    fun transition(
+        @AuthenticationPrincipal jwt: Jwt,
+        @PathVariable jobId: UUID,
+        @RequestBody request: UpdateJobStatusRequest,
+    ): JobResponse = JobResponse.from(
+        jobService.transition(jobId, UUID.fromString(jwt.subject), request.status),
+    )
 
     @GetMapping("/jobs/{jobId}")
     fun get(
