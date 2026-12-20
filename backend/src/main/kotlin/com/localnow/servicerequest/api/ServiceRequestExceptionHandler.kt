@@ -1,6 +1,7 @@
 package com.localnow.servicerequest.api
 
 import com.localnow.identity.api.ApiError
+import com.localnow.servicerequest.application.DiscoveryForbiddenException
 import com.localnow.servicerequest.application.InvalidServiceRequestException
 import com.localnow.servicerequest.application.ServiceCategoryUnavailableException
 import com.localnow.servicerequest.application.ServiceRequestNotFoundException
@@ -11,6 +12,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 
 @RestControllerAdvice
 class ServiceRequestExceptionHandler {
+
+    @ExceptionHandler(DiscoveryForbiddenException::class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    fun handleDiscoveryForbidden(exception: DiscoveryForbiddenException) =
+        ApiError("DISCOVERY_FORBIDDEN", requireNotNull(exception.message))
 
     @ExceptionHandler(InvalidServiceRequestException::class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)

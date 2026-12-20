@@ -57,3 +57,14 @@ GET /api/v1/jobs?perspective=CUSTOMER&status=ACCEPTED&page=0&size=20
 - `page`: zero-based; `size`: 1–100, default 20; maximum offset 100000.
 - Results are sorted by acceptance time descending, then ID descending.
 - The response includes `items`, `page`, `size`, `totalElements`, `totalPages`, and `hasNext`.
+
+### Professional request discovery
+
+`GET /api/v1/service-requests/discover?page=0&size=20` requires a professional profile.
+It returns open future requests matching the professional's active categories, service area
+(capped at 50 km), weekly availability and time zone. Own requests are excluded.
+Results are sorted by requested time and ID; the response uses items, page, size and hasNext.
+Exact coordinates, customer identity and free-text descriptions are intentionally omitted.
+Distance is an upper bound in whole kilometres. Acceptance rechecks the same eligibility
+independently of the top-20 customer candidate search. Scheduling conflicts and disclosure
+of full job details to assigned professionals remain separate work.

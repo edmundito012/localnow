@@ -4,8 +4,6 @@ import com.localnow.job.domain.JobStatus
 import com.localnow.servicerequest.domain.ServiceRequestStatus
 import com.localnow.job.domain.Job
 import com.localnow.job.persistence.JobRepository
-import com.localnow.professional.application.SearchProfessionalsService
-import com.localnow.professional.persistence.ProfessionalProfileRepository
 import com.localnow.servicerequest.application.ServiceRequestNotFoundException
 import com.localnow.servicerequest.persistence.ServiceRequestRepository
 import org.springframework.data.domain.Page
@@ -20,8 +18,6 @@ import java.util.UUID
 class JobService(
     private val jobRepository: JobRepository,
     private val serviceRequestRepository: ServiceRequestRepository,
-    private val professionalProfileRepository: ProfessionalProfileRepository,
-    private val searchProfessionalsService: SearchProfessionalsService,
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
@@ -30,26 +26,11 @@ class JobService(
         val request = serviceRequestRepository.findById(requestId)
             .orElseThrow { ServiceRequestNotFoundException() }
 
-        if (
-            request.customerUserId == professionalUserId ||
-            !professionalProfileRepository.existsById(professionalUserId)
-        ) {
-            throw ProfessionalNotEligibleException()
-        }
-
-        val isEligible = searchProfessionalsService.search(
-            latitude = request.latitude,
-            longitude = request.longitude,
-            radiusMeters = 50_000,
-            categoryCode = request.categoryCode,
-            availableAt = request.requestedAt,
-        ).any { it.getUserId() == professionalUserId }
-
-        if (!isEligible) {
-            throw ProfessionalNotEligibleException()
-        }
-
         val now = clock.instant()
+        if (!serviceRequestRepository.isEligibleProfessional(requestId, professionalUserId, now)) {
+            throw ProfessionalNotEligibleException()
+        }
+
         if (serviceRequestRepository.claimIfOpen(requestId, now) != 1) {
             throw ServiceRequestAlreadyClaimedException()
         }

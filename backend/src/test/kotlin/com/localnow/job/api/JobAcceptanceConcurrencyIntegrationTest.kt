@@ -217,6 +217,61 @@ class JobAcceptanceConcurrencyIntegrationTest(
         }
     }
 
+    @Test
+    fun `discovery exposes only eligible open requests without private location fields`() {
+        val zone = ZoneId.of("Europe/Madrid")
+        val requestedAt = ZonedDateTime.of(
+            LocalDate.now(zone).plusDays(3), LocalTime.of(11, 0), zone,
+        ).toInstant()
+        val professional = createProfessional("discovery.pro@example.com", "+34600606060", requestedAt, zone)
+        val customer = registerAndLogin("discovery.customer@example.com", "a-secure-password")
+        mockMvc.put("/api/v1/professionals/me/location") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"latitude":39.9,"longitude":-3.7038,"serviceRadiusMeters":10000}"""
+        }.andExpect { status { isNoContent() } }
+        val first = createRequest(customer, requestedAt, latitude = 39.9)
+        val second = createRequest(customer, requestedAt.plusSeconds(3600), latitude = 39.9)
+        createRequest(customer, requestedAt, category = "ELECTRICAL", latitude = 39.9)
+        createRequest(customer, requestedAt, latitude = 41.0)
+        createRequest(customer, requestedAt.plusSeconds(5 * 3600), latitude = 39.9)
+        createRequest(professional, requestedAt, latitude = 39.9)
+
+        mockMvc.get("/api/v1/service-requests/discover") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+        }.andExpect { status { isForbidden() } }
+
+        mockMvc.get("/api/v1/service-requests/discover?size=1") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].requestId") { value(first) }
+            jsonPath("$.items[0].latitude") { doesNotExist() }
+            jsonPath("$.items[0].longitude") { doesNotExist() }
+            jsonPath("$.items[0].customerUserId") { doesNotExist() }
+            jsonPath("$.hasNext") { value(true) }
+        }
+        mockMvc.get("/api/v1/service-requests/discover?page=1&size=1") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.items[0].requestId") { value(second) }
+            jsonPath("$.hasNext") { value(false) }
+        }
+        acceptJob(first, professional)
+        mockMvc.get("/api/v1/service-requests/discover") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].requestId") { value(second) }
+        }
+        mockMvc.get("/api/v1/service-requests/discover?size=101") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+        }.andExpect { status { isBadRequest() } }
+    }
+
     private fun acceptJob(requestId: String, token: String): String =
         mockMvc.post("/api/v1/service-requests/$requestId/accept") {
             header(HttpHeaders.AUTHORIZATION, "Bearer $token")
@@ -303,15 +358,20 @@ class JobAcceptanceConcurrencyIntegrationTest(
         return token
     }
 
-    private fun createRequest(customerToken: String, requestedAt: java.time.Instant): String {
+    private fun createRequest(
+        customerToken: String,
+        requestedAt: java.time.Instant,
+        category: String = "PLUMBING",
+        latitude: Double = 40.4170,
+    ): String {
         val body = mockMvc.post("/api/v1/service-requests") {
             header(HttpHeaders.AUTHORIZATION, "Bearer $customerToken")
             contentType = MediaType.APPLICATION_JSON
             content = """
                 {
-                  "categoryCode": "PLUMBING",
+                  "categoryCode": "$category",
                   "description": "Concurrent acceptance test",
-                  "latitude": 40.4170,
+                  "latitude": $latitude,
                   "longitude": -3.7040,
                   "requestedAt": "$requestedAt",
                   "budgetAmountCents": 12000,

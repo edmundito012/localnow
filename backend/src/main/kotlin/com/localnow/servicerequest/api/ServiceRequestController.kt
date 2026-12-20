@@ -3,6 +3,7 @@ package com.localnow.servicerequest.api
 import com.localnow.professional.api.ProfessionalSearchResponse
 import com.localnow.servicerequest.application.CreateServiceRequestCommand
 import com.localnow.servicerequest.application.ServiceRequestService
+import com.localnow.servicerequest.application.RequestDiscoveryService
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -25,6 +26,7 @@ import java.util.UUID
 @RequestMapping("/api/v1/service-requests")
 class ServiceRequestController(
     private val serviceRequestService: ServiceRequestService,
+    private val discoveryService: RequestDiscoveryService,
 ) {
 
     @PostMapping
@@ -47,6 +49,19 @@ class ServiceRequestController(
                 ),
             ),
         )
+
+    @GetMapping("/discover")
+    fun discover(
+        @AuthenticationPrincipal jwt: Jwt,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "20") size: Int,
+    ): RequestDiscoveryResponse {
+        val rows = discoveryService.discover(UUID.fromString(jwt.subject), page, size)
+        return RequestDiscoveryResponse(
+            rows.take(size).map { DiscoveredRequestResponse.from(it) },
+            page, size, rows.size > size,
+        )
+    }
 
     @GetMapping("/{requestId}")
     fun get(
