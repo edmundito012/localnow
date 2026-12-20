@@ -77,8 +77,9 @@ progress. Other authenticated users and professionals whose jobs have ended rece
 HTTP 404. The discovery endpoint continues to omit coordinates.
 
 Acceptances by the same professional are serialized. Active jobs with overlapping
-intervals block acceptance with HTTP 409 (`JOB_SCHEDULE_CONFLICT`) and are filtered
-from discovery for that professional. Completion or cancellation releases the slot.
+intervals block acceptance with HTTP 409 (`JOB_SCHEDULE_CONFLICT`). A conflict also
+excludes the request from professional discovery and the professional from the
+customer’s candidate list. Completion or cancellation releases the slot.
 An interval ends at its start plus `durationMinutes`; a job can start exactly when
 another ends. Duration accepts 1–480 minutes and defaults to 60 when omitted.
 Existing requests receive 60 minutes during migration. Candidate search, discovery,

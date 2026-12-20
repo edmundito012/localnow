@@ -341,9 +341,24 @@ class JobAcceptanceConcurrencyIntegrationTest(
                 jsonPath("$.items[?(@.requestId == '$rejectedRequest')]") { isEmpty() }
             }
 
+            val candidatesPath = "/api/v1/service-requests/$rejectedRequest/candidates"
+            val bookedProfessional = "$[?(@.displayName == 'slot.pro@example.com')]"
+            mockMvc.get(candidatesPath) {
+                header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+            }.andExpect {
+                status { isOk() }
+                jsonPath(bookedProfessional) { isEmpty() }
+            }
+
             val acceptedJob = responses.single { it.status == 201 }.contentAsString
                 .substringAfter("\"id\":\"").substringBefore("\"")
             transition(acceptedJob, customer, "CANCELLED", 200)
+            mockMvc.get(candidatesPath) {
+                header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+            }.andExpect {
+                status { isOk() }
+                jsonPath(bookedProfessional) { isNotEmpty() }
+            }
             acceptJob(rejectedRequest, professional)
             val rejectedStart = requestedAt.plusSeconds(conflictIndex * 15L * 60)
             acceptJob(createRequest(customer, rejectedStart.plusSeconds(30 * 60)), professional)

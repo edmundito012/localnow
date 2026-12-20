@@ -135,6 +135,19 @@ interface ProfessionalProfileRepository : JpaRepository<ProfessionalProfile, UUI
                           )
                       )
               )
+              AND (
+                  :durationMinutes = 0 OR NOT EXISTS (
+                      SELECT 1
+                      FROM job j
+                      JOIN service_request booked ON booked.id = j.service_request_id
+                      WHERE j.professional_user_id = p.user_id
+                        AND j.status IN ('ACCEPTED', 'ON_THE_WAY', 'IN_PROGRESS')
+                        AND booked.requested_at <
+                            CAST(:availableAt AS timestamptz) + :durationMinutes * INTERVAL '1 minute'
+                        AND CAST(:availableAt AS timestamptz) <
+                            booked.requested_at + booked.duration_minutes * INTERVAL '1 minute'
+                  )
+              )
             ORDER BY "distanceMeters"
             LIMIT 20
         """,
