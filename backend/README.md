@@ -81,5 +81,6 @@ intervals block acceptance with HTTP 409 (`JOB_SCHEDULE_CONFLICT`) and are filte
 from discovery for that professional. Completion or cancellation releases the slot.
 An interval ends at its start plus `durationMinutes`; a job can start exactly when
 another ends. Duration accepts 1–480 minutes and defaults to 60 when omitted.
-Existing requests receive 60 minutes during migration. Weekly availability is still
-checked at the requested start time.
+Existing requests receive 60 minutes during migration. Candidate search, discovery,
+and acceptance require the entire job to fit within one availability window in the
+professional's time zone. A job may finish exactly when the window closes.

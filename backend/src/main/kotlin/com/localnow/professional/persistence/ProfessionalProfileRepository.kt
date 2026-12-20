@@ -127,6 +127,13 @@ interface ProfessionalProfileRepository : JpaRepository<ProfessionalProfile, UUI
                             AT TIME ZONE p.time_zone
                             AS time
                       ) < a.end_time
+                      AND (
+                          :durationMinutes = 0 OR
+                          CAST(:availableAt AS timestamptz) + :durationMinutes * INTERVAL '1 minute' <= (
+                              (CAST(CAST(:availableAt AS timestamptz) AT TIME ZONE p.time_zone AS date) + a.end_time)
+                              AT TIME ZONE p.time_zone
+                          )
+                      )
               )
             ORDER BY "distanceMeters"
             LIMIT 20
@@ -139,5 +146,6 @@ interface ProfessionalProfileRepository : JpaRepository<ProfessionalProfile, UUI
         @Param("radiusMeters") radiusMeters: Int,
         @Param("categoryCode") categoryCode: String,
         @Param("availableAt") availableAt: Instant,
+        @Param("durationMinutes") durationMinutes: Int,
     ): List<ProfessionalSearchProjection>
 }

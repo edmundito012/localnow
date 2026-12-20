@@ -72,6 +72,7 @@ class ServiceRequestService(
             radiusMeters = radiusMeters,
             categoryCode = request.categoryCode,
             availableAt = request.requestedAt,
+            durationMinutes = request.durationMinutes,
         ).filter { candidate ->
             candidate.getUserId() != customerUserId
         }

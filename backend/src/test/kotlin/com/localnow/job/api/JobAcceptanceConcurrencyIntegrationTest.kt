@@ -352,6 +352,47 @@ class JobAcceptanceConcurrencyIntegrationTest(
         }
     }
 
+    @Test
+    fun `request duration must fit within a professional availability window`() {
+        val zone = ZoneId.of("Europe/Madrid")
+        val requestedAt = ZonedDateTime.of(
+            LocalDate.now(zone).plusDays(3), LocalTime.of(13, 30), zone,
+        ).toInstant()
+        val professional = createProfessional("window.pro@example.com", "+34600909090", requestedAt, zone)
+        val customer = registerAndLogin("window.customer@example.com", "a-secure-password")
+        // Keep discovery results independent of requests created by other tests.
+        mockMvc.put("/api/v1/professionals/me/location") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"latitude":39.3,"longitude":-3.7038,"serviceRadiusMeters":10000}"""
+        }.andExpect { status { isNoContent() } }
+        val fits = createRequest(customer, requestedAt, latitude = 39.3, durationMinutes = 30)
+        val exceeds = createRequest(customer, requestedAt, latitude = 39.3, durationMinutes = 31)
+
+        for ((requestId, expectedCount) in listOf(fits to 1, exceeds to 0)) {
+            mockMvc.get("/api/v1/service-requests/$requestId/candidates") {
+                header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.length()") { value(expectedCount) }
+            }
+        }
+        mockMvc.get("/api/v1/service-requests/discover") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].requestId") { value(fits) }
+        }
+        mockMvc.post("/api/v1/service-requests/$exceeds/accept") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+        }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("PROFESSIONAL_NOT_ELIGIBLE") }
+        }
+        acceptJob(fits, professional)
+    }
+
     private fun acceptJob(requestId: String, token: String): String =
         mockMvc.post("/api/v1/service-requests/$requestId/accept") {
             header(HttpHeaders.AUTHORIZATION, "Bearer $token")

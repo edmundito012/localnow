@@ -26,6 +26,10 @@ private const val ELIGIBLE_REQUESTS = """
             AND a.day_of_week = EXTRACT(ISODOW FROM (r.requested_at AT TIME ZONE p.time_zone))
             AND CAST(r.requested_at AT TIME ZONE p.time_zone AS time) >= a.start_time
             AND CAST(r.requested_at AT TIME ZONE p.time_zone AS time) < a.end_time
+            AND r.requested_at + r.duration_minutes * INTERVAL '1 minute' <= (
+                (CAST(r.requested_at AT TIME ZONE p.time_zone AS date) + a.end_time)
+                AT TIME ZONE p.time_zone
+            )
       )
 """
 

@@ -18,6 +18,7 @@ class SearchProfessionalsService(
         radiusMeters: Int,
         categoryCode: String,
         availableAt: Instant?,
+        durationMinutes: Int = 0,
     ): List<ProfessionalSearchProjection> {
         val normalizedCategory = categoryCode.trim().uppercase()
 
@@ -35,6 +36,7 @@ class SearchProfessionalsService(
                 radiusMeters = radiusMeters,
                 categoryCode = normalizedCategory,
                 availableAt = availableAt,
+                durationMinutes = durationMinutes,
             )
         }
     }
