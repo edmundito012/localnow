@@ -29,6 +29,15 @@ private const val ELIGIBLE_REQUESTS = """
       )
 """
 
+private const val ACTIVE_BOOKING_AT_REQUEST_TIME = """
+    SELECT 1
+    FROM job j
+    JOIN service_request booked ON booked.id = j.service_request_id
+    WHERE j.professional_user_id = :professionalId
+      AND booked.requested_at = r.requested_at
+      AND j.status IN ('ACCEPTED', 'ON_THE_WAY', 'IN_PROGRESS')
+"""
+
 interface ServiceRequestRepository : JpaRepository<ServiceRequest, UUID> {
 
     @Query(
@@ -40,6 +49,9 @@ interface ServiceRequestRepository : JpaRepository<ServiceRequest, UUID> {
                    CAST(CEIL(ST_Distance(r.location, p.location) / 1000.0) AS integer) AS "distanceKmUpperBound"
         """ + ELIGIBLE_REQUESTS + """
             AND r.status = 'OPEN'
+            AND NOT EXISTS (
+        """ + ACTIVE_BOOKING_AT_REQUEST_TIME + """
+            )
             ORDER BY r.requested_at ASC, r.id ASC
             LIMIT :limit OFFSET :offset
         """,
@@ -60,6 +72,16 @@ interface ServiceRequestRepository : JpaRepository<ServiceRequest, UUID> {
         @Param("requestId") requestId: UUID,
         @Param("professionalId") professionalId: UUID,
         @Param("now") now: Instant,
+    ): Boolean
+
+    @Query(
+        value = "SELECT EXISTS (SELECT 1 FROM service_request r WHERE r.id = :requestId AND EXISTS (" +
+            ACTIVE_BOOKING_AT_REQUEST_TIME + "))",
+        nativeQuery = true,
+    )
+    fun hasActiveBookingAtRequestTime(
+        @Param("requestId") requestId: UUID,
+        @Param("professionalId") professionalId: UUID,
     ): Boolean
 
     @Modifying(flushAutomatically = true)

@@ -2,6 +2,7 @@ package com.localnow.job.api
 
 import com.localnow.identity.api.ApiError
 import com.localnow.job.application.JobNotFoundException
+import com.localnow.job.application.JobScheduleConflictException
 import com.localnow.job.application.ProfessionalNotEligibleException
 import com.localnow.job.application.ServiceRequestAlreadyClaimedException
 import com.localnow.job.application.InvalidJobTransitionException
@@ -14,6 +15,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 
 @RestControllerAdvice
 class JobExceptionHandler {
+
+    @ExceptionHandler(JobScheduleConflictException::class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    fun handleScheduleConflict(exception: JobScheduleConflictException) =
+        ApiError("JOB_SCHEDULE_CONFLICT", requireNotNull(exception.message))
 
     @ExceptionHandler(InvalidJobPageException::class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)

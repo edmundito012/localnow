@@ -5,6 +5,7 @@ import com.localnow.servicerequest.domain.ServiceRequest
 import com.localnow.servicerequest.domain.ServiceRequestStatus
 import com.localnow.job.domain.Job
 import com.localnow.job.persistence.JobRepository
+import com.localnow.professional.persistence.ProfessionalProfileRepository
 import com.localnow.servicerequest.application.ServiceRequestNotFoundException
 import com.localnow.servicerequest.persistence.ServiceRequestRepository
 import org.springframework.data.domain.Page
@@ -19,6 +20,7 @@ import java.util.UUID
 class JobService(
     private val jobRepository: JobRepository,
     private val serviceRequestRepository: ServiceRequestRepository,
+    private val professionalProfileRepository: ProfessionalProfileRepository,
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
@@ -27,6 +29,10 @@ class JobService(
         val request = serviceRequestRepository.findById(requestId)
             .orElseThrow { ServiceRequestNotFoundException() }
 
+        // Serialize acceptances by the same professional, including different requests.
+        if (professionalProfileRepository.lockForBooking(professionalUserId) == null) {
+            throw ProfessionalNotEligibleException()
+        }
         val now = clock.instant()
         if (!serviceRequestRepository.isEligibleProfessional(requestId, professionalUserId, now)) {
             throw ProfessionalNotEligibleException()
@@ -34,6 +40,10 @@ class JobService(
 
         if (serviceRequestRepository.claimIfOpen(requestId, now) != 1) {
             throw ServiceRequestAlreadyClaimedException()
+        }
+
+        if (serviceRequestRepository.hasActiveBookingAtRequestTime(requestId, professionalUserId)) {
+            throw JobScheduleConflictException()
         }
 
         return jobRepository.save(

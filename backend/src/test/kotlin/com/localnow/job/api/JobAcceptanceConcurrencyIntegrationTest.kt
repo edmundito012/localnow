@@ -301,6 +301,52 @@ class JobAcceptanceConcurrencyIntegrationTest(
         }.andExpect { status { isBadRequest() } }
     }
 
+    @Test
+    fun `one professional cannot accept two concurrent jobs at the same time`() {
+        val zone = ZoneId.of("Europe/Madrid")
+        val requestedAt = ZonedDateTime.of(
+            LocalDate.now(zone).plusDays(3), LocalTime.of(11, 0), zone,
+        ).toInstant()
+        val professional = createProfessional("slot.pro@example.com", "+34600808080", requestedAt, zone)
+        val customer = registerAndLogin("slot.customer@example.com", "a-secure-password")
+        val requests = List(2) { createRequest(customer, requestedAt) }
+        val start = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(2)
+
+        try {
+            val attempts = requests.map { requestId ->
+                executor.submit<org.springframework.mock.web.MockHttpServletResponse> {
+                    check(start.await(5, TimeUnit.SECONDS))
+                    mockMvc.post("/api/v1/service-requests/$requestId/accept") {
+                        header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+                    }.andReturn().response
+                }
+            }
+            start.countDown()
+            val responses = attempts.map { it.get(15, TimeUnit.SECONDS) }
+            assertThat(responses.map { it.status }).containsExactlyInAnyOrder(201, 409)
+            val conflictIndex = responses.indexOfFirst { it.status == 409 }
+            assertThat(responses[conflictIndex].contentAsString).contains("JOB_SCHEDULE_CONFLICT")
+
+            val rejectedRequest = requests[conflictIndex]
+            assertThat(serviceRequestRepository.findById(UUID.fromString(rejectedRequest)).orElseThrow().status)
+                .isEqualTo(ServiceRequestStatus.OPEN)
+            mockMvc.get("/api/v1/service-requests/discover") {
+                header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.items[?(@.requestId == '$rejectedRequest')]") { isEmpty() }
+            }
+
+            val acceptedJob = responses.single { it.status == 201 }.contentAsString
+                .substringAfter("\"id\":\"").substringBefore("\"")
+            transition(acceptedJob, customer, "CANCELLED", 200)
+            acceptJob(rejectedRequest, professional)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
     private fun acceptJob(requestId: String, token: String): String =
         mockMvc.post("/api/v1/service-requests/$requestId/accept") {
             header(HttpHeaders.AUTHORIZATION, "Bearer $token")

@@ -9,6 +9,12 @@ import java.time.Instant
 import java.util.UUID
 
 interface ProfessionalProfileRepository : JpaRepository<ProfessionalProfile, UUID> {
+    @Query(
+        value = "SELECT user_id FROM professional_profile WHERE user_id = :userId FOR NO KEY UPDATE",
+        nativeQuery = true,
+    )
+    fun lockForBooking(@Param("userId") userId: UUID): UUID?
+
     fun existsByPhone(phone: String): Boolean
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

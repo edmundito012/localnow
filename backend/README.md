@@ -66,8 +66,7 @@ It returns open future requests matching the professional's active categories, s
 Results are sorted by requested time and ID; the response uses items, page, size and hasNext.
 Exact coordinates, customer identity and free-text descriptions are intentionally omitted.
 Distance is an upper bound in whole kilometres. Acceptance rechecks the same eligibility
-independently of the top-20 customer candidate search. Scheduling conflicts and disclosure
-of full job details to assigned professionals remain separate work.
+independently of the top-20 customer candidate search.
 
 ### Assigned service request details
 
@@ -76,3 +75,8 @@ description and exact coordinates. The customer retains access to their own requ
 The assigned professional has access while the job is accepted, on the way, or in
 progress. Other authenticated users and professionals whose jobs have ended receive
 HTTP 404. The discovery endpoint continues to omit coordinates.
+
+Acceptances by the same professional are serialized. An active job at the exact
+requested instant blocks acceptance with HTTP 409 (`JOB_SCHEDULE_CONFLICT`) and
+hides that instant's requests from discovery for that professional. Completion or
+cancellation releases the slot. The current model stores a start time only.
