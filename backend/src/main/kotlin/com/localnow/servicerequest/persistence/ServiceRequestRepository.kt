@@ -1,6 +1,8 @@
 package com.localnow.servicerequest.persistence
 
 import com.localnow.servicerequest.domain.ServiceRequest
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -44,6 +46,23 @@ private const val OVERLAPPING_ACTIVE_BOOKING = """
 """
 
 interface ServiceRequestRepository : JpaRepository<ServiceRequest, UUID> {
+
+    fun findByCustomerUserId(customerUserId: UUID, pageable: Pageable): Page<ServiceRequest>
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+        value = """
+            UPDATE service_request
+            SET status = 'CANCELLED', updated_at = :cancelledAt
+            WHERE id = :requestId AND customer_user_id = :customerUserId AND status = 'OPEN'
+        """,
+        nativeQuery = true,
+    )
+    fun cancelIfOpen(
+        @Param("requestId") requestId: UUID,
+        @Param("customerUserId") customerUserId: UUID,
+        @Param("cancelledAt") cancelledAt: Instant,
+    ): Int
 
     @Query(
         value = """

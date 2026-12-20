@@ -393,6 +393,96 @@ class JobAcceptanceConcurrencyIntegrationTest(
         acceptJob(fits, professional)
     }
 
+    @Test
+    fun `customers can list and cancel only their own open service requests`() {
+        val requestedAt = java.time.Instant.now().plusSeconds(86_400)
+        val customer = registerAndLogin("requests.owner@example.com", "a-secure-password")
+        val outsider = registerAndLogin("requests.outsider@example.com", "a-secure-password")
+        val first = createRequest(customer, requestedAt)
+        val second = createRequest(customer, requestedAt)
+        createRequest(outsider, requestedAt)
+        val cancelPath = "/api/v1/service-requests/$second/cancel"
+
+        mockMvc.get("/api/v1/service-requests").andExpect { status { isUnauthorized() } }
+        mockMvc.get("/api/v1/service-requests?size=101") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+        }.andExpect { status { isBadRequest() } }
+        mockMvc.post(cancelPath) {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $outsider")
+        }.andExpect { status { isNotFound() } }
+        mockMvc.post(cancelPath) {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+        }.andExpect { status { isNoContent() } }
+        mockMvc.post(cancelPath) {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+        }.andExpect { status { isConflict() } }
+
+        mockMvc.get("/api/v1/service-requests?size=1") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(1) }
+            jsonPath("$.items[0].id") { value(second) }
+            jsonPath("$.items[0].status") { value("CANCELLED") }
+            jsonPath("$.totalElements") { value(2) }
+            jsonPath("$.hasNext") { value(true) }
+        }
+        mockMvc.get("/api/v1/service-requests?page=1&size=1") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.items[0].id") { value(first) }
+            jsonPath("$.hasNext") { value(false) }
+        }
+    }
+
+    @Test
+    fun `owner cancellation and professional acceptance cannot both succeed`() {
+        val zone = ZoneId.of("Europe/Madrid")
+        val requestedAt = ZonedDateTime.of(
+            LocalDate.now(zone).plusDays(3), LocalTime.of(11, 0), zone,
+        ).toInstant()
+        val professional = createProfessional("cancel-race.pro@example.com", "+34600909091", requestedAt, zone)
+        val customer = registerAndLogin("cancel-race.owner@example.com", "a-secure-password")
+        val requestId = createRequest(customer, requestedAt)
+        val start = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(2)
+
+        try {
+            val accept = executor.submit<Int> {
+                check(start.await(5, TimeUnit.SECONDS))
+                mockMvc.post("/api/v1/service-requests/$requestId/accept") {
+                    header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+                }.andReturn().response.status
+            }
+            val cancel = executor.submit<Int> {
+                check(start.await(5, TimeUnit.SECONDS))
+                mockMvc.post("/api/v1/service-requests/$requestId/cancel") {
+                    header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+                }.andReturn().response.status
+            }
+            start.countDown()
+            val acceptStatus = accept.get(15, TimeUnit.SECONDS)
+            val cancelStatus = cancel.get(15, TimeUnit.SECONDS)
+            val id = UUID.fromString(requestId)
+            val persisted = serviceRequestRepository.findById(id).orElseThrow()
+            val jobs = jobRepository.findAll().filter { it.serviceRequestId == id }
+
+            if (acceptStatus == 201) {
+                assertThat(cancelStatus).isEqualTo(409)
+                assertThat(persisted.status).isEqualTo(ServiceRequestStatus.MATCHED)
+                assertThat(jobs).hasSize(1)
+            } else {
+                assertThat(acceptStatus).isEqualTo(409)
+                assertThat(cancelStatus).isEqualTo(204)
+                assertThat(persisted.status).isEqualTo(ServiceRequestStatus.CANCELLED)
+                assertThat(jobs).isEmpty()
+            }
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
     private fun acceptJob(requestId: String, token: String): String =
         mockMvc.post("/api/v1/service-requests/$requestId/accept") {
             header(HttpHeaders.AUTHORIZATION, "Bearer $token")

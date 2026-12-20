@@ -5,6 +5,9 @@ import com.localnow.professional.persistence.ProfessionalSearchProjection
 import com.localnow.professional.persistence.ServiceCategoryRepository
 import com.localnow.servicerequest.domain.ServiceRequest
 import com.localnow.servicerequest.persistence.ServiceRequestRepository
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -44,6 +47,23 @@ class ServiceRequestService(
         )
 
         return serviceRequestRepository.save(request)
+    }
+
+    @Transactional(readOnly = true)
+    fun listOwned(customerUserId: UUID, page: Int, size: Int): Page<ServiceRequest> {
+        if (page < 0 || size !in 1..100 || page.toLong() * size > 100_000) {
+            throw InvalidServiceRequestException("Invalid service request pagination")
+        }
+        val sort = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))
+        return serviceRequestRepository.findByCustomerUserId(customerUserId, PageRequest.of(page, size, sort))
+    }
+
+    @Transactional
+    fun cancel(requestId: UUID, customerUserId: UUID) {
+        getOwned(requestId, customerUserId)
+        if (serviceRequestRepository.cancelIfOpen(requestId, customerUserId, clock.instant()) != 1) {
+            throw ServiceRequestNotOpenException()
+        }
     }
 
     @Transactional(readOnly = true)

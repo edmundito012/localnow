@@ -84,3 +84,14 @@ another ends. Duration accepts 1–480 minutes and defaults to 60 when omitted.
 Existing requests receive 60 minutes during migration. Candidate search, discovery,
 and acceptance require the entire job to fit within one availability window in the
 professional's time zone. A job may finish exactly when the window closes.
+
+### Customer request history and cancellation
+
+`GET /api/v1/service-requests?page=0&size=20` lists the authenticated user's own
+requests across all statuses, newest first. Pages are zero-based, with a size of
+1–100 and a maximum offset of 100,000. The response includes items and pagination metadata.
+
+`POST /api/v1/service-requests/{requestId}/cancel` returns 204 when the owner's
+open request is cancelled, 404 for missing or foreign requests, and 409
+(`SERVICE_REQUEST_NOT_OPEN`) when the request has already left the open state.
+Acceptance and cancellation both update the request only while it is open.

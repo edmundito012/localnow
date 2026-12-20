@@ -5,6 +5,7 @@ import com.localnow.servicerequest.application.DiscoveryForbiddenException
 import com.localnow.servicerequest.application.InvalidServiceRequestException
 import com.localnow.servicerequest.application.ServiceCategoryUnavailableException
 import com.localnow.servicerequest.application.ServiceRequestNotFoundException
+import com.localnow.servicerequest.application.ServiceRequestNotOpenException
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -31,6 +32,11 @@ class ServiceRequestExceptionHandler {
         code = "SERVICE_CATEGORY_UNAVAILABLE",
         message = requireNotNull(exception.message),
     )
+
+    @ExceptionHandler(ServiceRequestNotOpenException::class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    fun handleNotOpen(exception: ServiceRequestNotOpenException) =
+        ApiError("SERVICE_REQUEST_NOT_OPEN", requireNotNull(exception.message))
 
     @ExceptionHandler(ServiceRequestNotFoundException::class)
     @ResponseStatus(HttpStatus.NOT_FOUND)

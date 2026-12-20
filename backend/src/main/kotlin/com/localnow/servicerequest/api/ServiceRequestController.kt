@@ -51,6 +51,24 @@ class ServiceRequestController(
             ),
         )
 
+    @GetMapping
+    fun listOwned(
+        @AuthenticationPrincipal jwt: Jwt,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "20") size: Int,
+    ): ServiceRequestPageResponse = ServiceRequestPageResponse.from(
+        serviceRequestService.listOwned(UUID.fromString(jwt.subject), page, size),
+    )
+
+    @PostMapping("/{requestId}/cancel")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun cancel(
+        @AuthenticationPrincipal jwt: Jwt,
+        @PathVariable requestId: UUID,
+    ) {
+        serviceRequestService.cancel(requestId, UUID.fromString(jwt.subject))
+    }
+
     @GetMapping("/discover")
     fun discover(
         @AuthenticationPrincipal jwt: Jwt,
