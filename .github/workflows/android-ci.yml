@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:
@@ -27,9 +27,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-
-      - name: Install Android SDK Platform 35
-        run: sdkmanager "platforms;android-35"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
