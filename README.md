@@ -4,7 +4,7 @@ LocalNow is an on-demand marketplace for finding nearby, trusted professionals w
 
 The initial product is focused on urgent and same-day home repairs in Madrid, starting with plumbing, electrical work, and locksmith services.
 
-> **Status:** backend foundation in progress.
+> **Status:** Working Android booking prototype built with Kotlin, Jetpack Compose, Spring Boot, and PostgreSQL/PostGIS.
 
 ## Android Booking Demo
 
