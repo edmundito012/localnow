@@ -85,6 +85,15 @@ class JobAcceptanceConcurrencyIntegrationTest(
             assertThat(
                 serviceRequestRepository.findById(UUID.fromString(requestId)).orElseThrow().status,
             ).isEqualTo(ServiceRequestStatus.MATCHED)
+
+            mockMvc.get("/api/v1/service-requests") {
+                header(HttpHeaders.AUTHORIZATION, "Bearer $customerToken")
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.items.length()") { value(1) }
+                jsonPath("$.items[0].id") { value(requestId) }
+                jsonPath("$.items[0].status") { value("MATCHED") }
+            }
         } finally {
             executor.shutdownNow()
         }
