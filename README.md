@@ -6,6 +6,10 @@ The initial product is focused on urgent and same-day home repairs in Madrid, st
 
 > **Status:** backend foundation in progress.
 
+## Android Booking Demo
+
+[Watch the 17-second demo](docs/localnow-booking-demo.mp4). A customer publishes a service request, a professional accepts it, and the customer sees the confirmed booking.
+
 ## Why LocalNow?
 
 Finding a professional is easy. Finding the right professional who is nearby, qualified, and available at the requested time is not.
@@ -97,6 +101,10 @@ localnow/
 ├── docs/          # Product and technical documentation
 └── infra/         # Local and deployment infrastructure
 ```
+
+## Android Demo
+
+[Run the booking demo on Windows](android/DEMO.md).
 
 ## Local Development
 
