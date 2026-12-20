@@ -1,0 +1,94 @@
+package com.localnow.android
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.Instant
+
+data class Session(val token: String, val professional: Boolean)
+
+data class RequestSummary(
+    val id: String,
+    val title: String,
+    val requestedAt: Instant,
+    val durationMinutes: Int,
+    val status: String,
+)
+
+data class RequestPage(val items: List<RequestSummary>, val hasNext: Boolean)
+
+class LocalNowApi {
+    suspend fun login(email: String, password: String): Session {
+        val result = call("auth/login", body = JSONObject().put("email", email).put("password", password))
+        val roles = result.getJSONArray("roles")
+        return Session(result.getString("accessToken"), (0 until roles.length()).any {
+            roles.getString(it) == "PROFESSIONAL"
+        })
+    }
+
+    suspend fun requests(session: Session, page: Int): RequestPage {
+        val path = if (session.professional) "service-requests/discover" else "service-requests"
+        val result = call("$path?page=$page&size=20", token = session.token)
+        val items = result.getJSONArray("items")
+        return RequestPage((0 until items.length()).map { index ->
+            val item = items.getJSONObject(index)
+            RequestSummary(
+                id = item.getString(if (session.professional) "requestId" else "id"),
+                title = item.optString("description", "Fontanería · hasta ${item.optInt("distanceKmUpperBound")} km"),
+                requestedAt = Instant.parse(item.getString("requestedAt")),
+                durationMinutes = item.getInt("durationMinutes"),
+                status = item.optString("status", "OPEN"),
+            )
+        }, result.getBoolean("hasNext"))
+    }
+
+    suspend fun publish(session: Session, description: String, scheduledAt: Instant) {
+        call(
+            "service-requests", token = session.token,
+            body = JSONObject()
+                .put("categoryCode", "PLUMBING")
+                .put("description", description)
+                .put("latitude", 40.4168)
+                .put("longitude", -3.7038)
+                .put("requestedAt", scheduledAt.toString())
+                .put("durationMinutes", 60)
+                .put("budgetAmountCents", 5000)
+                .put("currency", "EUR"),
+        )
+    }
+
+    suspend fun accept(session: Session, id: String) {
+        call("service-requests/$id/accept", token = session.token, body = JSONObject())
+    }
+
+    private suspend fun call(path: String, token: String? = null, body: JSONObject? = null): JSONObject =
+        withContext(Dispatchers.IO) {
+            val connection = URL("http://10.0.2.2:8081/api/v1/$path").openConnection() as HttpURLConnection
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 8_000
+                connection.readTimeout = 8_000
+                connection.setRequestProperty("Accept", "application/json")
+                token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+                if (body != null) {
+                    connection.requestMethod = "POST"
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                }
+                when (val status = connection.responseCode) {
+                    in 200..299 -> connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+                    401 -> throw ApiException("Credenciales incorrectas o sesión caducada.")
+                    403 -> throw ApiException("La cuenta no puede realizar esta operación.")
+                    409 -> throw ApiException("La solicitud ya no está disponible o se solapa con una reserva.")
+                    else -> throw ApiException("El servidor devolvió HTTP $status.")
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
+}
+
+class ApiException(message: String) : Exception(message)
