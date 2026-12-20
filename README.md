@@ -8,7 +8,9 @@ The initial product is focused on urgent and same-day home repairs in Madrid, st
 
 ## Android Booking Demo
 
-[Watch the 17-second demo](docs/localnow-booking-demo.mp4). A customer publishes a service request, a professional accepts it, and the customer sees the confirmed booking.
+A customer publishes a service request, a professional accepts it, and the customer sees the confirmed booking.
+
+https://github.com/user-attachments/assets/e112f02d-694c-4f16-bce3-eb75740fde9e
 
 ## Why LocalNow?
 
