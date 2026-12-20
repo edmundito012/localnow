@@ -1,5 +1,7 @@
 package com.localnow.android
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,12 +12,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -32,11 +37,14 @@ class MainActivity : ComponentActivity() {
 }
 
 private val madrid = ZoneId.of("Europe/Madrid")
+private val bookingDateFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-ES"))
+private val bookingTimeFormat = DateTimeFormatter.ofPattern("HH:mm")
 private val dateFormat = DateTimeFormatter.ofPattern("d MMM · HH:mm", Locale.forLanguageTag("es-ES"))
     .withZone(madrid)
 
 @Composable
 private fun LocalNowDemo() {
+    val context = LocalContext.current
     val api = remember { LocalNowApi() }
     val scope = rememberCoroutineScope()
     var session by remember { mutableStateOf<Session?>(null) }
@@ -48,7 +56,15 @@ private fun LocalNowDemo() {
     var notice by remember { mutableStateOf<String?>(null) }
     var page by remember { mutableIntStateOf(0) }
     var requests by remember { mutableStateOf(RequestPage(emptyList(), false)) }
-    val scheduledAt = remember { LocalDate.now(madrid).plusDays(1).atTime(11, 0).atZone(madrid).toInstant() }
+    var date by remember { mutableStateOf(LocalDate.now(madrid).plusDays(1)) }
+    var time by remember { mutableStateOf(LocalTime.of(11, 0)) }
+    val localStart = date.atTime(time)
+    val scheduledAt = madrid.rules.getValidOffsets(localStart).firstOrNull()?.let { localStart.toInstant(it) }
+    val scheduleError = when {
+        scheduledAt == null -> "Esa hora no existe en Madrid por el cambio de hora."
+        !scheduledAt.isAfter(Instant.now()) -> "Elige una fecha y hora futuras."
+        else -> null
+    }
 
     suspend fun load(account: Session, index: Int) {
         requests = api.requests(account, index)
@@ -114,13 +130,29 @@ private fun LocalNowDemo() {
             if (!account.professional) {
                 item {
                     Text("Nueva solicitud", style = MaterialTheme.typography.titleLarge)
-                    Text("Fontanería · Madrid centro · ${dateFormat.format(scheduledAt)} · 60 min · 50 €")
+                    Text("Fontanería · Madrid centro · 60 min · 50 €")
+                    OutlinedButton(enabled = !busy, onClick = {
+                        DatePickerDialog(context, { _, year, month, day ->
+                            date = LocalDate.of(year, month + 1, day)
+                        }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+                    }) { Text("Fecha: ${date.format(bookingDateFormat)}") }
+                    OutlinedButton(enabled = !busy, onClick = {
+                        TimePickerDialog(context, { _, hour, minute ->
+                            time = LocalTime.of(hour, minute)
+                        }, time.hour, time.minute, true).show()
+                    }) { Text("Hora de Madrid: ${time.format(bookingTimeFormat)}") }
+                    scheduleError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     OutlinedTextField(
                         value = description, onValueChange = { if (it.length <= 1000) description = it },
                         label = { Text("Describe el problema") }, modifier = Modifier.fillMaxWidth(),
                     )
-                    Button(enabled = !busy && description.isNotBlank(), onClick = {
+                    Button(enabled = !busy && description.isNotBlank() && scheduleError == null, onClick = {
                         runAction {
+                            if (scheduledAt == null || !scheduledAt.isAfter(Instant.now())) {
+                                notice = null
+                                error = "Elige una fecha y hora futuras."
+                                return@runAction
+                            }
                             api.publish(account, description.trim(), scheduledAt)
                             description = ""
                             notice = "Solicitud publicada."
