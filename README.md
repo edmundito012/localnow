@@ -106,7 +106,7 @@ localnow/
 
 ## Android Demo
 
-[Run the booking demo on Windows](android/DEMO.md).
+[Run the booking demo on Windows](android/README.md#arranque-en-windows).
 
 ## Local Development
 
