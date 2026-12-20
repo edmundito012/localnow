@@ -12,4 +12,5 @@ data class CreateServiceRequestCommand(
     val requestedAt: Instant,
     val budgetAmountCents: Long,
     val currency: String,
+    val durationMinutes: Int = 60,
 )

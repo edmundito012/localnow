@@ -33,6 +33,9 @@ class ServiceRequest private constructor(
     @Column(name = "requested_at", nullable = false)
     val requestedAt: Instant,
 
+    @Column(name = "duration_minutes", nullable = false)
+    val durationMinutes: Int,
+
     @Column(name = "budget_amount_cents", nullable = false)
     val budgetAmountCents: Long,
 
@@ -60,6 +63,7 @@ class ServiceRequest private constructor(
             budgetAmountCents: Long,
             currency: String,
             now: Instant = Instant.now(),
+            durationMinutes: Int = 60,
         ): ServiceRequest {
             val normalizedDescription = description.trim()
             val normalizedCategory = categoryCode.trim().uppercase()
@@ -68,6 +72,7 @@ class ServiceRequest private constructor(
             require(normalizedDescription.isNotBlank()) { "Description must not be blank" }
             require(latitude in -90.0..90.0) { "Latitude must be between -90 and 90" }
             require(longitude in -180.0..180.0) { "Longitude must be between -180 and 180" }
+            require(durationMinutes in 1..480) { "Duration must be between 1 and 480 minutes" }
             require(budgetAmountCents > 0) { "Budget must be positive" }
 
             return ServiceRequest(
@@ -78,6 +83,7 @@ class ServiceRequest private constructor(
                 latitude = latitude,
                 longitude = longitude,
                 requestedAt = requestedAt,
+                durationMinutes = durationMinutes,
                 budgetAmountCents = budgetAmountCents,
                 currency = normalizedCurrency,
                 status = ServiceRequestStatus.OPEN,

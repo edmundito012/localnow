@@ -37,6 +37,7 @@ class ServiceRequestService(
             latitude = command.latitude,
             longitude = command.longitude,
             requestedAt = command.requestedAt,
+            durationMinutes = command.durationMinutes,
             budgetAmountCents = command.budgetAmountCents,
             currency = command.currency,
             now = now,

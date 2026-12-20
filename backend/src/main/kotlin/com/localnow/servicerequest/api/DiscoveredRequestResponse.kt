@@ -8,6 +8,7 @@ data class DiscoveredRequestResponse(
     val requestId: UUID,
     val categoryCode: String,
     val requestedAt: Instant,
+    val durationMinutes: Int,
     val budgetAmountCents: Long,
     val currency: String,
     val distanceKmUpperBound: Int,
@@ -15,7 +16,7 @@ data class DiscoveredRequestResponse(
     companion object {
         fun from(row: DiscoveredRequestProjection) = DiscoveredRequestResponse(
             row.getRequestId(), row.getCategoryCode(), Instant.parse(row.getRequestedAtUtc()),
-            row.getBudgetAmountCents(), row.getCurrency(), row.getDistanceKmUpperBound(),
+            row.getDurationMinutes(), row.getBudgetAmountCents(), row.getCurrency(), row.getDistanceKmUpperBound(),
         )
     }
 }

@@ -3,6 +3,7 @@ package com.localnow.servicerequest.api
 import jakarta.validation.constraints.DecimalMax
 import jakarta.validation.constraints.DecimalMin
 import jakarta.validation.constraints.Future
+import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
@@ -33,4 +34,8 @@ data class CreateServiceRequestRequest(
 
     @field:Pattern(regexp = "^[A-Za-z]{3}$", message = "Currency must be a three-letter code")
     val currency: String = "EUR",
+
+    @field:Min(1)
+    @field:Max(480)
+    val durationMinutes: Int = 60,
 )

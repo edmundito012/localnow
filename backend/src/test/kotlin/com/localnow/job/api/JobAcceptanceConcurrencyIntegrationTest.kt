@@ -302,14 +302,17 @@ class JobAcceptanceConcurrencyIntegrationTest(
     }
 
     @Test
-    fun `one professional cannot accept two concurrent jobs at the same time`() {
+    fun `one professional cannot accept two concurrent jobs with overlapping intervals`() {
         val zone = ZoneId.of("Europe/Madrid")
         val requestedAt = ZonedDateTime.of(
             LocalDate.now(zone).plusDays(3), LocalTime.of(11, 0), zone,
         ).toInstant()
         val professional = createProfessional("slot.pro@example.com", "+34600808080", requestedAt, zone)
         val customer = registerAndLogin("slot.customer@example.com", "a-secure-password")
-        val requests = List(2) { createRequest(customer, requestedAt) }
+        val requests = listOf(
+            createRequest(customer, requestedAt, durationMinutes = 30),
+            createRequest(customer, requestedAt.plusSeconds(15 * 60), durationMinutes = 30),
+        )
         val start = CountDownLatch(1)
         val executor = Executors.newFixedThreadPool(2)
 
@@ -342,6 +345,8 @@ class JobAcceptanceConcurrencyIntegrationTest(
                 .substringAfter("\"id\":\"").substringBefore("\"")
             transition(acceptedJob, customer, "CANCELLED", 200)
             acceptJob(rejectedRequest, professional)
+            val rejectedStart = requestedAt.plusSeconds(conflictIndex * 15L * 60)
+            acceptJob(createRequest(customer, rejectedStart.plusSeconds(30 * 60)), professional)
         } finally {
             executor.shutdownNow()
         }
@@ -438,6 +443,7 @@ class JobAcceptanceConcurrencyIntegrationTest(
         requestedAt: java.time.Instant,
         category: String = "PLUMBING",
         latitude: Double = 40.4170,
+        durationMinutes: Int? = null,
     ): String {
         val body = mockMvc.post("/api/v1/service-requests") {
             header(HttpHeaders.AUTHORIZATION, "Bearer $customerToken")
@@ -449,6 +455,7 @@ class JobAcceptanceConcurrencyIntegrationTest(
                   "latitude": $latitude,
                   "longitude": -3.7040,
                   "requestedAt": "$requestedAt",
+                  ${durationMinutes?.let { "\"durationMinutes\": $it," }.orEmpty()}
                   "budgetAmountCents": 12000,
                   "currency": "EUR"
                 }

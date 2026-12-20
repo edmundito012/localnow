@@ -76,7 +76,10 @@ The assigned professional has access while the job is accepted, on the way, or i
 progress. Other authenticated users and professionals whose jobs have ended receive
 HTTP 404. The discovery endpoint continues to omit coordinates.
 
-Acceptances by the same professional are serialized. An active job at the exact
-requested instant blocks acceptance with HTTP 409 (`JOB_SCHEDULE_CONFLICT`) and
-hides that instant's requests from discovery for that professional. Completion or
-cancellation releases the slot. The current model stores a start time only.
+Acceptances by the same professional are serialized. Active jobs with overlapping
+intervals block acceptance with HTTP 409 (`JOB_SCHEDULE_CONFLICT`) and are filtered
+from discovery for that professional. Completion or cancellation releases the slot.
+An interval ends at its start plus `durationMinutes`; a job can start exactly when
+another ends. Duration accepts 1–480 minutes and defaults to 60 when omitted.
+Existing requests receive 60 minutes during migration. Weekly availability is still
+checked at the requested start time.

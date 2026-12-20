@@ -42,7 +42,7 @@ class JobService(
             throw ServiceRequestAlreadyClaimedException()
         }
 
-        if (serviceRequestRepository.hasActiveBookingAtRequestTime(requestId, professionalUserId)) {
+        if (serviceRequestRepository.hasOverlappingActiveBooking(requestId, professionalUserId)) {
             throw JobScheduleConflictException()
         }
 

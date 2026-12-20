@@ -44,6 +44,7 @@ class ServiceRequestController(
                     latitude = request.latitude,
                     longitude = request.longitude,
                     requestedAt = request.requestedAt,
+                    durationMinutes = request.durationMinutes,
                     budgetAmountCents = request.budgetAmountCents,
                     currency = request.currency,
                 ),
