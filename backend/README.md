@@ -68,3 +68,11 @@ Exact coordinates, customer identity and free-text descriptions are intentionall
 Distance is an upper bound in whole kilometres. Acceptance rechecks the same eligibility
 independently of the top-20 customer candidate search. Scheduling conflicts and disclosure
 of full job details to assigned professionals remain separate work.
+
+### Assigned service request details
+
+`GET /api/v1/jobs/{jobId}/service-request` returns the linked request, including the
+description and exact coordinates. The customer retains access to their own request.
+The assigned professional has access while the job is accepted, on the way, or in
+progress. Other authenticated users and professionals whose jobs have ended receive
+HTTP 404. The discovery endpoint continues to omit coordinates.

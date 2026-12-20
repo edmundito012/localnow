@@ -1,6 +1,7 @@
 package com.localnow.job.application
 
 import com.localnow.job.domain.JobStatus
+import com.localnow.servicerequest.domain.ServiceRequest
 import com.localnow.servicerequest.domain.ServiceRequestStatus
 import com.localnow.job.domain.Job
 import com.localnow.job.persistence.JobRepository
@@ -100,6 +101,18 @@ class JobService(
                 jobRepository.findByProfessionalUserIdAndStatus(actorId, status, pageable)
             }
         }
+    }
+
+    @Transactional(readOnly = true)
+    fun getServiceRequest(jobId: UUID, actorId: UUID): ServiceRequest {
+        val job = get(jobId, actorId)
+        if (actorId == job.professionalUserId &&
+            (job.status == JobStatus.CANCELLED || job.status == JobStatus.COMPLETED)
+        ) {
+            throw JobNotFoundException()
+        }
+        return serviceRequestRepository.findById(job.serviceRequestId)
+            .orElseThrow { ServiceRequestNotFoundException() }
     }
 
     @Transactional(readOnly = true)

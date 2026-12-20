@@ -102,6 +102,26 @@ class JobAcceptanceConcurrencyIntegrationTest(
         val requestId = createRequest(customer, requestedAt)
         val jobId = acceptJob(requestId, professional)
 
+        val otherProfessional = createProfessional(
+            "lifecycle.other-pro@example.com", "+34600707070", requestedAt, zone,
+        )
+        val detailsPath = "/api/v1/jobs/$jobId/service-request"
+        mockMvc.get(detailsPath).andExpect { status { isUnauthorized() } }
+        for (token in listOf(customer, professional)) {
+            mockMvc.get(detailsPath) {
+                header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.id") { value(requestId) }
+                jsonPath("$.latitude") { value(40.4170) }
+                jsonPath("$.longitude") { value(-3.7040) }
+                jsonPath("$.description") { value("Concurrent acceptance test") }
+            }
+        }
+        mockMvc.get(detailsPath) {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $otherProfessional")
+        }.andExpect { status { isNotFound() } }
+
         transition(jobId, outsider, "ON_THE_WAY", 404)
         transition(jobId, customer, "ON_THE_WAY", 403)
         transition(jobId, professional, "COMPLETED", 409)
@@ -110,6 +130,12 @@ class JobAcceptanceConcurrencyIntegrationTest(
         transition(jobId, professional, "IN_PROGRESS", 200)
         transition(jobId, customer, "CANCELLED", 409)
         transition(jobId, professional, "COMPLETED", 200)
+        mockMvc.get(detailsPath) {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+        }.andExpect { status { isNotFound() } }
+        mockMvc.get(detailsPath) {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $customer")
+        }.andExpect { status { isOk() } }
         transition(jobId, professional, "CANCELLED", 409)
 
         assertThat(jobRepository.findById(UUID.fromString(jobId)).orElseThrow().status.name)
@@ -129,6 +155,9 @@ class JobAcceptanceConcurrencyIntegrationTest(
         val requestId = createRequest(customer, requestedAt)
         val jobId = acceptJob(requestId, professional)
         transition(jobId, customer, "CANCELLED", 200)
+        mockMvc.get("/api/v1/jobs/$jobId/service-request") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $professional")
+        }.andExpect { status { isNotFound() } }
         transition(jobId, customer, "CANCELLED", 200)
         transition(jobId, professional, "ON_THE_WAY", 409)
         assertThat(serviceRequestRepository.findById(UUID.fromString(requestId)).orElseThrow().status)

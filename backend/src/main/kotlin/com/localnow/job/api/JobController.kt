@@ -3,6 +3,7 @@ package com.localnow.job.api
 import com.localnow.job.application.JobService
 import com.localnow.job.application.JobPerspective
 import com.localnow.job.domain.JobStatus
+import com.localnow.servicerequest.api.ServiceRequestResponse
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -54,6 +55,14 @@ class JobController(
         @RequestParam(defaultValue = "20") size: Int,
     ): JobPageResponse = JobPageResponse.from(
         jobService.list(UUID.fromString(jwt.subject), perspective, status, page, size),
+    )
+
+    @GetMapping("/jobs/{jobId}/service-request")
+    fun getServiceRequest(
+        @AuthenticationPrincipal jwt: Jwt,
+        @PathVariable jobId: UUID,
+    ): ServiceRequestResponse = ServiceRequestResponse.from(
+        jobService.getServiceRequest(jobId, UUID.fromString(jwt.subject)),
     )
 
     @GetMapping("/jobs/{jobId}")
