@@ -7,6 +7,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 
+enum class ServiceCategory(val label: String) {
+    PLUMBING("Fontanería"),
+    ELECTRICAL("Electricidad"),
+    LOCKSMITH("Cerrajería"),
+}
+
 data class Session(val token: String, val professional: Boolean)
 
 data class RequestSummary(
@@ -34,9 +40,11 @@ class LocalNowApi {
         val items = result.getJSONArray("items")
         return RequestPage((0 until items.length()).map { index ->
             val item = items.getJSONObject(index)
+            val categoryCode = item.getString("categoryCode")
+            val category = ServiceCategory.entries.firstOrNull { it.name == categoryCode }?.label ?: categoryCode
             RequestSummary(
                 id = item.getString(if (session.professional) "requestId" else "id"),
-                title = item.optString("description", "Fontanería · hasta ${item.optInt("distanceKmUpperBound")} km"),
+                title = item.optString("description", "$category · hasta ${item.optInt("distanceKmUpperBound")} km"),
                 requestedAt = Instant.parse(item.getString("requestedAt")),
                 durationMinutes = item.getInt("durationMinutes"),
                 status = item.optString("status", "OPEN"),
@@ -44,11 +52,16 @@ class LocalNowApi {
         }, result.getBoolean("hasNext"))
     }
 
-    suspend fun publish(session: Session, description: String, scheduledAt: Instant) {
+    suspend fun publish(
+        session: Session,
+        description: String,
+        scheduledAt: Instant,
+        category: ServiceCategory = ServiceCategory.PLUMBING,
+    ) {
         call(
             "service-requests", token = session.token,
             body = JSONObject()
-                .put("categoryCode", "PLUMBING")
+                .put("categoryCode", category.name)
                 .put("description", description)
                 .put("latitude", 40.4168)
                 .put("longitude", -3.7038)
