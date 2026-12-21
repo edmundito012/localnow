@@ -56,6 +56,7 @@ private fun LocalNowDemo() {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var showingAssignedJobs by remember { mutableStateOf(false) }
     var page by remember { mutableIntStateOf(0) }
     var requests by remember { mutableStateOf(RequestPage(emptyList(), false)) }
     var date by remember { mutableStateOf(LocalDate.now(madrid).plusDays(1)) }
@@ -68,8 +69,9 @@ private fun LocalNowDemo() {
         else -> null
     }
 
-    suspend fun load(account: Session, index: Int) {
-        requests = api.requests(account, index)
+    suspend fun load(account: Session, index: Int, assigned: Boolean = showingAssignedJobs) {
+        requests = if (assigned) api.assignedJobs(account, index) else api.requests(account, index)
+        showingAssignedJobs = assigned
         page = index
     }
 
@@ -204,14 +206,24 @@ private fun LocalNowDemo() {
                 }
             }
             item {
-                Text(if (account.professional) "Trabajos disponibles" else "Mis solicitudes",
-                    style = MaterialTheme.typography.titleLarge)
+                val heading = when {
+                    !account.professional -> "Mis solicitudes"
+                    showingAssignedJobs -> "Mis trabajos"
+                    else -> "Trabajos disponibles"
+                }
+                Text(heading, style = MaterialTheme.typography.titleLarge)
+                if (account.professional) {
+                    TextButton(enabled = !busy, onClick = {
+                        runAction { load(account, 0, assigned = !showingAssignedJobs) }
+                    }) { Text(if (showingAssignedJobs) "Ver trabajos disponibles" else "Ver mis trabajos") }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(enabled = !busy, onClick = { runAction { load(account, page) } }) {
                         Text("Actualizar")
                     }
                     TextButton(enabled = !busy, onClick = {
                         session = null
+                        showingAssignedJobs = false
                         requests = RequestPage(emptyList(), false)
                         page = 0
                         description = ""
@@ -221,18 +233,29 @@ private fun LocalNowDemo() {
                     }) { Text("Cerrar sesión") }
                 }
             }
-            if (requests.items.isEmpty() && !busy) item { Text("No hay solicitudes en esta página.") }
+            if (requests.items.isEmpty() && !busy) item {
+                Text(if (showingAssignedJobs) "No hay trabajos asignados." else "No hay solicitudes en esta página.")
+            }
             items(requests.items, key = { it.id }) { request ->
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(request.title, style = MaterialTheme.typography.titleMedium)
                         Text("${dateFormat.format(request.requestedAt)} · ${request.durationMinutes} min")
-                        if (account.professional) {
+                        if (showingAssignedJobs) {
+                            Text(when (request.status) {
+                                "ACCEPTED" -> "Reserva confirmada"
+                                "ON_THE_WAY" -> "En camino"
+                                "IN_PROGRESS" -> "En curso"
+                                "COMPLETED" -> "Finalizado"
+                                "CANCELLED" -> "Cancelado"
+                                else -> request.status
+                            })
+                        } else if (account.professional) {
                             Button(enabled = !busy, onClick = {
                                 runAction {
                                     api.accept(account, request.id)
                                     notice = "Trabajo aceptado."
-                                    load(account, 0)
+                                    load(account, 0, assigned = true)
                                 }
                             }) { Text("Aceptar trabajo") }
                         } else {
