@@ -43,12 +43,13 @@ Para compilar sin lanzar el emulador, abre una consola en `android`, configura
 
 ## Recorrido
 
-1. Entra con la cuenta cliente. Elige fecha y hora de Madrid, escribe una descripción y publica.
+1. Entra con la cuenta cliente. Elige la categoría, fecha y hora de Madrid, escribe una descripción y publica.
 2. Cierra sesión, entra con la cuenta profesional y acepta la solicitud recién publicada.
 3. Vuelve a entrar como cliente. En **Mis solicitudes** aparecerá **Reserva confirmada**.
 
-La demo utiliza una solicitud de fontanería con coordenadas de ejemplo en Madrid,
-60 minutos y 50 euros. El horario inicial es mañana a las 11:00 (hora de Madrid).
+La demo usa coordenadas de ejemplo en Madrid, 60 minutos y 50 euros.
+El script configura la cuenta profesional de prueba para Fontanería, Electricidad
+y Cerrajería. Si creaste las cuentas antes de este cambio, vuelve a ejecutar el script. El horario inicial es mañana a las 11:00 (hora de Madrid).
 Para la demo, elige una cita futura de 09:00 a 17:00 para que los 60 minutos
 queden dentro de la disponibilidad del profesional (09:00 a 18:00). Para repetir el
 recorrido en el mismo horario, usa nuevas cuentas de prueba: la cuenta profesional
