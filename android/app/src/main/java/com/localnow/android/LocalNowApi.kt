@@ -76,6 +76,10 @@ class LocalNowApi {
         call("service-requests/$id/accept", token = session.token, body = JSONObject())
     }
 
+    suspend fun cancel(session: Session, id: String) {
+        call("service-requests/$id/cancel", token = session.token, body = JSONObject())
+    }
+
     private suspend fun call(path: String, token: String? = null, body: JSONObject? = null): JSONObject =
         withContext(Dispatchers.IO) {
             val connection = URL("http://10.0.2.2:8081/api/v1/$path").openConnection() as HttpURLConnection
@@ -92,6 +96,7 @@ class LocalNowApi {
                     connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 }
                 when (val status = connection.responseCode) {
+                    HttpURLConnection.HTTP_NO_CONTENT -> JSONObject()
                     in 200..299 -> connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
                     401 -> throw ApiException("Credenciales incorrectas o sesión caducada.")
                     403 -> throw ApiException("La cuenta no puede realizar esta operación.")
