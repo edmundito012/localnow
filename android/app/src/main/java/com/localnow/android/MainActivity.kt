@@ -51,6 +51,7 @@ private fun LocalNowDemo() {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var requestToCancel by remember { mutableStateOf<RequestSummary?>(null) }
     var category by remember { mutableStateOf(ServiceCategory.PLUMBING) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -91,6 +92,32 @@ private fun LocalNowDemo() {
     }
 
     val account = session
+    val pendingCancellation = requestToCancel
+    if (account != null && pendingCancellation != null) {
+        AlertDialog(
+            onDismissRequest = { requestToCancel = null },
+            title = { Text("¿Cancelar solicitud?") },
+            text = { Text(pendingCancellation.title) },
+            confirmButton = {
+                TextButton(onClick = {
+                    requestToCancel = null
+                    runAction {
+                        notice = null
+                        api.cancel(account, pendingCancellation.id)
+                        requests = requests.copy(items = requests.items.map { request ->
+                            if (request.id == pendingCancellation.id) request.copy(status = "CANCELLED") else request
+                        })
+                        notice = "Solicitud cancelada."
+                        load(account, page)
+                    }
+                }) { Text("Cancelar solicitud") }
+            },
+            dismissButton = {
+                TextButton(onClick = { requestToCancel = null }) { Text("Mantener solicitud") }
+            },
+        )
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
         contentPadding = PaddingValues(24.dp),
@@ -216,6 +243,11 @@ private fun LocalNowDemo() {
                                 "COMPLETED" -> "Finalizada"
                                 else -> request.status
                             })
+                            if (request.status == "OPEN") {
+                                TextButton(enabled = !busy, onClick = { requestToCancel = request }) {
+                                    Text("Cancelar solicitud")
+                                }
+                            }
                         }
                     }
                 }
