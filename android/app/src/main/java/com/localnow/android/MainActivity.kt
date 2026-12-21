@@ -240,7 +240,9 @@ private fun LocalNowDemo() {
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(request.title, style = MaterialTheme.typography.titleMedium)
-                        Text("${dateFormat.format(request.requestedAt)} · ${request.durationMinutes} min")
+                        val whenText = dateFormat.format(request.requestedAt)
+                        val duration = request.durationMinutes
+                        Text(if (duration == null) "Aceptado: $whenText" else "$whenText · $duration min")
                         if (showingAssignedJobs) {
                             Text(when (request.status) {
                                 "ACCEPTED" -> "Reserva confirmada"
