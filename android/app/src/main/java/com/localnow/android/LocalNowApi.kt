@@ -19,7 +19,7 @@ data class RequestSummary(
     val id: String,
     val title: String,
     val requestedAt: Instant,
-    val durationMinutes: Int,
+    val durationMinutes: Int?,
     val status: String,
 )
 
@@ -58,13 +58,21 @@ class LocalNowApi {
         val jobs = (0 until items.length()).map { index ->
             val job = items.getJSONObject(index)
             val id = job.getString("id")
-            val request = call("jobs/$id/service-request", token = session.token)
+            val status = job.getString("status")
+            val request = if (status == "CANCELLED" || status == "COMPLETED") null else {
+                try {
+                    call("jobs/$id/service-request", token = session.token)
+                } catch (failure: ApiException) {
+                    if (failure.statusCode != HttpURLConnection.HTTP_NOT_FOUND) throw failure
+                    null
+                }
+            }
             RequestSummary(
                 id = id,
-                title = request.getString("description"),
-                requestedAt = Instant.parse(request.getString("requestedAt")),
-                durationMinutes = request.getInt("durationMinutes"),
-                status = job.getString("status"),
+                title = request?.getString("description") ?: "Trabajo asignado",
+                requestedAt = Instant.parse(request?.getString("requestedAt") ?: job.getString("acceptedAt")),
+                durationMinutes = request?.getInt("durationMinutes"),
+                status = status,
             )
         }
         return RequestPage(jobs, result.getBoolean("hasNext"))
@@ -119,7 +127,7 @@ class LocalNowApi {
                     401 -> throw ApiException("Credenciales incorrectas o sesión caducada.")
                     403 -> throw ApiException("La cuenta no puede realizar esta operación.")
                     409 -> throw ApiException("La solicitud ya no está disponible o se solapa con una reserva.")
-                    else -> throw ApiException("El servidor devolvió HTTP $status.")
+                    else -> throw ApiException("El servidor devolvió HTTP $status.", status)
                 }
             } finally {
                 connection.disconnect()
@@ -127,4 +135,4 @@ class LocalNowApi {
         }
 }
 
-class ApiException(message: String) : Exception(message)
+class ApiException(message: String, val statusCode: Int? = null) : Exception(message)
