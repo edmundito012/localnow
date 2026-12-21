@@ -52,6 +52,24 @@ class LocalNowApi {
         }, result.getBoolean("hasNext"))
     }
 
+    suspend fun assignedJobs(session: Session, page: Int): RequestPage {
+        val result = call("jobs?perspective=PROFESSIONAL&page=$page&size=20", token = session.token)
+        val items = result.getJSONArray("items")
+        val jobs = (0 until items.length()).map { index ->
+            val job = items.getJSONObject(index)
+            val id = job.getString("id")
+            val request = call("jobs/$id/service-request", token = session.token)
+            RequestSummary(
+                id = id,
+                title = request.getString("description"),
+                requestedAt = Instant.parse(request.getString("requestedAt")),
+                durationMinutes = request.getInt("durationMinutes"),
+                status = job.getString("status"),
+            )
+        }
+        return RequestPage(jobs, result.getBoolean("hasNext"))
+    }
+
     suspend fun publish(
         session: Session,
         description: String,
