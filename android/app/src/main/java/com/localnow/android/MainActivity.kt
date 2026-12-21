@@ -51,6 +51,7 @@ private fun LocalNowDemo() {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf(ServiceCategory.PLUMBING) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -130,7 +131,21 @@ private fun LocalNowDemo() {
             if (!account.professional) {
                 item {
                     Text("Nueva solicitud", style = MaterialTheme.typography.titleLarge)
-                    Text("Fontanería · Madrid centro · 60 min · 50 €")
+                    Text("Madrid centro · 60 min · 50 €")
+                    var categoryMenuOpen by remember { mutableStateOf(false) }
+                    Box {
+                        OutlinedButton(enabled = !busy, onClick = { categoryMenuOpen = true }) {
+                            Text("Categoría: ${category.label}")
+                        }
+                        DropdownMenu(expanded = categoryMenuOpen, onDismissRequest = { categoryMenuOpen = false }) {
+                            ServiceCategory.entries.forEach { option ->
+                                DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                                    category = option
+                                    categoryMenuOpen = false
+                                })
+                            }
+                        }
+                    }
                     OutlinedButton(enabled = !busy, onClick = {
                         DatePickerDialog(context, { _, year, month, day ->
                             date = LocalDate.of(year, month + 1, day)
@@ -153,7 +168,7 @@ private fun LocalNowDemo() {
                                 error = "Elige una fecha y hora futuras."
                                 return@runAction
                             }
-                            api.publish(account, description.trim(), scheduledAt)
+                            api.publish(account, description.trim(), scheduledAt, category)
                             description = ""
                             notice = "Solicitud publicada."
                             load(account, 0)
@@ -173,6 +188,7 @@ private fun LocalNowDemo() {
                         requests = RequestPage(emptyList(), false)
                         page = 0
                         description = ""
+                        category = ServiceCategory.PLUMBING
                         notice = null
                         error = null
                     }) { Text("Cerrar sesión") }
