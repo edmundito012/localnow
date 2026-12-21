@@ -29,7 +29,7 @@ Invoke-DemoApi Post 'professionals/me' @{
 
 $session = Invoke-DemoApi Post 'auth/login' @{ email = $professionalEmail; password = $password }
 if ('PROFESSIONAL' -notin $session.roles) { throw 'El servidor no ha asignado el rol PROFESSIONAL.' }
-Invoke-DemoApi Put 'professionals/me/categories' @{ categoryCodes = @('PLUMBING') } $session.accessToken | Out-Null
+Invoke-DemoApi Put 'professionals/me/categories' @{ categoryCodes = @('PLUMBING', 'ELECTRICAL', 'LOCKSMITH') } $session.accessToken | Out-Null
 Invoke-DemoApi Put 'professionals/me/location' @{
     latitude = 40.4168
     longitude = -3.7038
